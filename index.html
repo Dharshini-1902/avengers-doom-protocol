@@ -1,36 +1,32 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Avengers: Doom Protocol</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skyforge: Warden Protocol</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="game-container"></div>
 
-    <div id="game-ui">
-        <h1>AVENGERS: DOOM PROTOCOL</h1>
-        <p>IRON MAN</p>
+  <header id="hud">
+    <h1>Skyforge: Warden Protocol</h1>
+    <label>Health <meter id="health" min="0" max="100" low="30" high="60" optimum="100" value="100"></meter></label>
+    <label>Energy <progress id="energy" max="100" value="100"></progress></label>
+    <p>Score <output id="score">0</output>, wave <output id="wave">1</output></p>
+  </header>
 
-        <div>Health: <span id="health">100</span></div>
-        <div>Energy: <span id="energy">100</span></div>
+  <p id="message" role="status"></p>
 
-        <p id="message">Ready for battle!</p>
-        <p>W A S D - Move | SPACE - Jump</p>
-    </div>
+  <div id="overlay">
+    <h2 id="overlay-title">Kestrel, you’re up</h2>
+    <p>WASD or arrow keys to move, Space to jump, J or click to fire</p>
+    <button id="start">Start battle</button>
+  </div>
 
-    <div id="game-container"></div>
-
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
-        }
-    }
-    </script>
-
-    <script type="module" src="game.js"></script>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
+  </script>
+  <script type="module" src="game.js"></script>
 </body>
 </html>
-
