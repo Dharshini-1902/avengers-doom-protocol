@@ -1,0 +1,36 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #080d18;
+    color: white;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+}
+
+#game-ui {
+    position: absolute;
+    top: 15px;
+    left: 20px;
+    z-index: 2;
+}
+
+h1 {
+    color: #ff3939;
+    font-size: 22px;
+    margin-bottom: 12px;
+}
+
+#game-ui p {
+    margin-top: 10px;
+}
+
+#game-container {
+    width: 100vw;
+    height: 100vh;
+}
+

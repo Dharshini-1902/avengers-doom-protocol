@@ -1,0 +1,396 @@
+
+import * as THREE from "three";
+
+// ==================================
+// 1. SCENE
+// ==================================
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070b18);
+scene.fog = new THREE.Fog(0x070b18, 20, 55);
+
+const camera = new THREE.PerspectiveCamera(
+    65,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    100
+);
+
+camera.position.set(0, 5, 10);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+document.getElementById("game-container").innerHTML = "";
+document.getElementById("game-container").appendChild(renderer.domElement);
+
+// ==================================
+// 2. LIGHTING
+// ==================================
+
+scene.add(new THREE.AmbientLight(0x8ba4cc, 1.5));
+
+const mainLight = new THREE.DirectionalLight(0xffffff, 2.5);
+mainLight.position.set(5, 12, 8);
+mainLight.castShadow = true;
+scene.add(mainLight);
+
+const blueLight = new THREE.PointLight(0x0088ff, 25, 15);
+blueLight.position.set(-5, 4, -5);
+scene.add(blueLight);
+
+// ==================================
+// 3. ARENA
+// ==================================
+
+const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(35, 35),
+    new THREE.MeshStandardMaterial({
+        color: 0x182438,
+        metalness: 0.5,
+        roughness: 0.6
+    })
+);
+
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const grid = new THREE.GridHelper(35, 35, 0x00aaff, 0x263b55);
+grid.position.y = 0.02;
+scene.add(grid);
+
+// Arena walls
+const wallMaterial = new THREE.MeshStandardMaterial({
+    color: 0x253a55,
+    metalness: 0.7
+});
+
+function createWall(x, z, width, depth) {
+    const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 2, depth),
+        wallMaterial
+    );
+
+    wall.position.set(x, 1, z);
+    wall.castShadow = true;
+    scene.add(wall);
+}
+
+createWall(0, -17.5, 35, 0.5);
+createWall(0, 17.5, 35, 0.5);
+createWall(-17.5, 0, 0.5, 35);
+createWall(17.5, 0, 0.5, 35);
+
+// Decorative energy pillars
+for (let x of [-14, 14]) {
+    for (let z of [-14, 14]) {
+        const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.25, 0.25, 4, 12),
+            new THREE.MeshBasicMaterial({ color: 0x0088ff })
+        );
+
+        pillar.position.set(x, 2, z);
+        scene.add(pillar);
+    }
+}
+
+// ==================================
+// 4. MATERIALS
+// ==================================
+
+const red = new THREE.MeshStandardMaterial({
+    color: 0xb51220,
+    metalness: 0.75,
+    roughness: 0.25
+});
+
+const gold = new THREE.MeshStandardMaterial({
+    color: 0xf0b52c,
+    metalness: 0.75,
+    roughness: 0.2
+});
+
+const dark = new THREE.MeshStandardMaterial({
+    color: 0x252b38,
+    metalness: 0.7
+});
+
+const glow = new THREE.MeshBasicMaterial({
+    color: 0x00dfff
+});
+
+// ==================================
+// 5. IRON MAN MODEL
+// ==================================
+
+const ironMan = new THREE.Group();
+scene.add(ironMan);
+
+// Body
+const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 1.15, 0.55),
+    red
+);
+body.position.y = 1.45;
+ironMan.add(body);
+
+// Chest armour
+const chest = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 0.55, 0.12),
+    gold
+);
+chest.position.set(0, 1.65, 0.31);
+ironMan.add(chest);
+
+// Arc reactor
+const reactor = new THREE.Mesh(
+    new THREE.CircleGeometry(0.19, 32),
+    glow
+);
+reactor.position.set(0, 1.65, 0.38);
+ironMan.add(reactor);
+
+// Head
+const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.65, 0.58),
+    gold
+);
+head.position.y = 2.42;
+ironMan.add(head);
+
+// Face plate
+const face = new THREE.Mesh(
+    new THREE.BoxGeometry(0.43, 0.3, 0.04),
+    dark
+);
+face.position.set(0, 2.36, 0.3);
+ironMan.add(face);
+
+// Glowing eyes
+for (let x of [-0.13, 0.13]) {
+    const eye = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.05, 0.03),
+        glow
+    );
+    eye.position.set(x, 2.43, 0.33);
+    ironMan.add(eye);
+}
+
+// Animated arms
+const arms = [];
+
+for (let x of [-0.65, 0.65]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 1.85, 0);
+    ironMan.add(pivot);
+
+    const arm = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.19, 0.85, 12),
+        red
+    );
+    arm.position.y = -0.4;
+    pivot.add(arm);
+
+    const hand = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 16, 16),
+        gold
+    );
+    hand.position.y = -0.85;
+    pivot.add(hand);
+
+    arms.push(pivot);
+}
+
+// Animated legs
+const legs = [];
+
+for (let x of [-0.25, 0.25]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 0.95, 0);
+    ironMan.add(pivot);
+
+    const leg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.14, 0.85, 12),
+        red
+    );
+    leg.position.y = -0.42;
+    pivot.add(leg);
+
+    const boot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 0.18, 0.45),
+        dark
+    );
+    boot.position.set(0, -0.83, 0.08);
+    pivot.add(boot);
+
+    legs.push(pivot);
+}
+
+// ==================================
+// 6. MOVEMENT CONTROLS
+// ==================================
+
+const keys = {};
+
+window.addEventListener("keydown", (e) => {
+    keys[e.key.toLowerCase()] = true;
+
+    if (e.code === "Space") e.preventDefault();
+});
+
+window.addEventListener("keyup", (e) => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+let velocityY = 0;
+let isJumping = false;
+let walkTime = 0;
+
+const clock = new THREE.Clock();
+
+// ==================================
+// 7. SMOOTH CAMERA
+// ==================================
+
+const cameraTarget = new THREE.Vector3();
+const cameraOffset = new THREE.Vector3(0, 4.5, 8);
+
+// ==================================
+// 8. GAME ANIMATION
+// ==================================
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    const delta = Math.min(clock.getDelta(), 0.05);
+    const speed = 5 * delta;
+
+    let moving = false;
+
+    // Forward and backward
+    if (keys["w"]) {
+        ironMan.position.z -= speed;
+        moving = true;
+    }
+
+    if (keys["s"]) {
+        ironMan.position.z += speed;
+        moving = true;
+    }
+
+    // Left and right
+    if (keys["a"]) {
+        ironMan.position.x -= speed;
+        moving = true;
+    }
+
+    if (keys["d"]) {
+        ironMan.position.x += speed;
+        moving = true;
+    }
+
+    // Face movement direction
+    if (keys["w"]) ironMan.rotation.y = 0;
+    if (keys["s"]) ironMan.rotation.y = Math.PI;
+    if (keys["a"]) ironMan.rotation.y = -Math.PI / 2;
+    if (keys["d"]) ironMan.rotation.y = Math.PI / 2;
+
+    // Jump
+    if (keys[" "] && !isJumping) {
+        velocityY = 7;
+        isJumping = true;
+    }
+
+    if (isJumping) {
+        velocityY -= 18 * delta;
+        ironMan.position.y += velocityY * delta;
+
+        if (ironMan.position.y <= 0) {
+            ironMan.position.y = 0;
+            velocityY = 0;
+            isJumping = false;
+        }
+    }
+
+    // Arena boundary
+    ironMan.position.x = THREE.MathUtils.clamp(
+        ironMan.position.x, -15, 15
+    );
+
+    ironMan.position.z = THREE.MathUtils.clamp(
+        ironMan.position.z, -15, 15
+    );
+
+    // Walking animation
+    if (moving && !isJumping) {
+        walkTime += delta * 10;
+
+        const swing = Math.sin(walkTime) * 0.65;
+
+        legs[0].rotation.x = swing;
+        legs[1].rotation.x = -swing;
+
+        arms[0].rotation.x = -swing * 0.8;
+        arms[1].rotation.x = swing * 0.8;
+
+        ironMan.position.y = Math.abs(Math.sin(walkTime * 2)) * 0.06;
+    } else if (!isJumping) {
+        legs.forEach(leg => {
+            leg.rotation.x = THREE.MathUtils.lerp(
+                leg.rotation.x, 0, 0.15
+            );
+        });
+
+        arms.forEach(arm => {
+            arm.rotation.x = THREE.MathUtils.lerp(
+                arm.rotation.x, 0, 0.15
+            );
+        });
+
+        ironMan.position.y = 0;
+    }
+
+    // Jump arm pose
+    if (isJumping) {
+        arms[0].rotation.x = -0.8;
+        arms[1].rotation.x = -0.8;
+    }
+
+    // Smooth camera follow
+    cameraTarget.set(
+        ironMan.position.x + cameraOffset.x,
+        ironMan.position.y + cameraOffset.y,
+        ironMan.position.z + cameraOffset.z
+    );
+
+    camera.position.lerp(cameraTarget, 0.08);
+
+    camera.lookAt(
+        ironMan.position.x,
+        ironMan.position.y + 1.2,
+        ironMan.position.z
+    );
+
+    // Arc reactor pulse
+    const pulse = 1 + Math.sin(clock.elapsedTime * 5) * 0.15;
+    reactor.scale.setScalar(pulse);
+
+    renderer.render(scene, camera);
+}
+
+animate();
+
+// ==================================
+// 9. RESPONSIVE WINDOW
+// ==================================
+
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
