@@ -244,7 +244,32 @@ for (let x of [-0.25, 0.25]) {
 }
 
 // ==================================
-// 6. MOVEMENT CONTROLS
+// 6. REPULSOR BEAM
+// ==================================
+
+const repulsorBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.02, 4, 8),
+    new THREE.MeshBasicMaterial({
+        color: 0x00dfff,
+        transparent: true,
+        opacity: 0.85
+    })
+);
+
+repulsorBeam.visible = false;
+repulsorBeam.rotation.x = Math.PI / 2;
+scene.add(repulsorBeam);
+
+const repulsorLight = new THREE.PointLight(0x00dfff, 0, 8);
+scene.add(repulsorLight);
+
+let attackTimer = 0;
+const ATTACK_DURATION = 0.25;
+const ATTACK_COOLDOWN = 0.5;
+let attackCooldownTimer = 0;
+
+// ==================================
+// 7. MOVEMENT CONTROLS
 // ==================================
 
 const keys = {};
@@ -267,14 +292,14 @@ let idleTime = 0;
 const clock = new THREE.Clock();
 
 // ==================================
-// 7. SMOOTH CAMERA
+// 8. SMOOTH CAMERA
 // ==================================
 
 const cameraTarget = new THREE.Vector3();
 const cameraOffset = new THREE.Vector3(0, 4.5, 8);
 
 // ==================================
-// 8. SHARED STATE (M2 & M3 connect panna)
+// 9. SHARED STATE (M2 & M3 connect panna)
 // ==================================
 
 const playerState = {
@@ -320,7 +345,40 @@ function updateAIPartner(delta) {
 updateHUD();
 
 // ==================================
-// 9. GAME ANIMATION
+// 10. ATTACK INPUT
+// ==================================
+
+window.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() === "f") {
+        tryAttack();
+    }
+});
+
+window.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    tryAttack();
+});
+
+function tryAttack() {
+    if (attackCooldownTimer > 0) return;
+    if (playerState.isAttacking) return;
+    if (!spendEnergy(10)) return;
+
+    playerState.isAttacking = true;
+    attackTimer = ATTACK_DURATION;
+    attackCooldownTimer = ATTACK_COOLDOWN;
+
+    repulsorBeam.visible = true;
+    repulsorLight.intensity = 30;
+
+    // M2 hook — enemy damage
+    if (typeof damageEnemy === "function") {
+        damageEnemy(15);
+    }
+}
+
+// ==================================
+// 11. GAME ANIMATION
 // ==================================
 
 function animate() {
@@ -463,6 +521,49 @@ function animate() {
         );
     }
 
+    // Attack timer + cooldown
+    if (attackCooldownTimer > 0) {
+        attackCooldownTimer -= delta;
+    }
+
+    if (playerState.isAttacking) {
+        attackTimer -= delta;
+
+        // Beam position — right hand
+        const handPos = new THREE.Vector3();
+        arms[1].getWorldPosition(handPos);
+        handPos.y -= 0.85;
+
+        repulsorBeam.position.copy(handPos);
+
+        // Beam faces forward (Iron Man rotation)
+        repulsorBeam.rotation.y = ironMan.rotation.y;
+
+        // Beam forward offset
+        const forward = new THREE.Vector3(0, 0, -1)
+            .applyAxisAngle(new THREE.Vector3(0, 1, 0), ironMan.rotation.y);
+
+        repulsorBeam.position.add(forward.clone().multiplyScalar(2));
+
+        // Light
+        repulsorLight.position.copy(handPos);
+        repulsorLight.intensity = 30 + Math.sin(clock.elapsedTime * 40) * 10;
+
+        // Arm raise
+        arms[1].rotation.x = THREE.MathUtils.lerp(
+            arms[1].rotation.x, -1.4, 0.3
+        );
+
+        // Beam flicker
+        repulsorBeam.material.opacity = 0.6 + Math.random() * 0.3;
+
+        if (attackTimer <= 0) {
+            playerState.isAttacking = false;
+            repulsorBeam.visible = false;
+            repulsorLight.intensity = 0;
+        }
+    }
+
     // Smooth camera follow
     cameraTarget.set(
         ironMan.position.x + cameraOffset.x,
@@ -492,7 +593,7 @@ function animate() {
 animate();
 
 // ==================================
-// 10. RESPONSIVE WINDOW
+// 12. RESPONSIVE WINDOW
 // ==================================
 
 window.addEventListener("resize", () => {
