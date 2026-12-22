@@ -1,4 +1,3 @@
-
 import * as THREE from "three";
 
 // ==================================
@@ -36,6 +35,12 @@ scene.add(new THREE.AmbientLight(0x8ba4cc, 1.5));
 const mainLight = new THREE.DirectionalLight(0xffffff, 2.5);
 mainLight.position.set(5, 12, 8);
 mainLight.castShadow = true;
+mainLight.shadow.mapSize.width = 2048;
+mainLight.shadow.mapSize.height = 2048;
+mainLight.shadow.camera.left = -25;
+mainLight.shadow.camera.right = 25;
+mainLight.shadow.camera.top = 25;
+mainLight.shadow.camera.bottom = -25;
 scene.add(mainLight);
 
 const blueLight = new THREE.PointLight(0x0088ff, 25, 15);
@@ -77,6 +82,7 @@ function createWall(x, z, width, depth) {
 
     wall.position.set(x, 1, z);
     wall.castShadow = true;
+    wall.receiveShadow = true;
     scene.add(wall);
 }
 
@@ -136,6 +142,7 @@ const body = new THREE.Mesh(
     red
 );
 body.position.y = 1.45;
+body.castShadow = true;
 ironMan.add(body);
 
 // Chest armour
@@ -144,6 +151,7 @@ const chest = new THREE.Mesh(
     gold
 );
 chest.position.set(0, 1.65, 0.31);
+chest.castShadow = true;
 ironMan.add(chest);
 
 // Arc reactor
@@ -160,6 +168,7 @@ const head = new THREE.Mesh(
     gold
 );
 head.position.y = 2.42;
+head.castShadow = true;
 ironMan.add(head);
 
 // Face plate
@@ -193,6 +202,7 @@ for (let x of [-0.65, 0.65]) {
         red
     );
     arm.position.y = -0.4;
+    arm.castShadow = true;
     pivot.add(arm);
 
     const hand = new THREE.Mesh(
@@ -200,6 +210,7 @@ for (let x of [-0.65, 0.65]) {
         gold
     );
     hand.position.y = -0.85;
+    hand.castShadow = true;
     pivot.add(hand);
 
     arms.push(pivot);
@@ -218,6 +229,7 @@ for (let x of [-0.25, 0.25]) {
         red
     );
     leg.position.y = -0.42;
+    leg.castShadow = true;
     pivot.add(leg);
 
     const boot = new THREE.Mesh(
@@ -225,6 +237,7 @@ for (let x of [-0.25, 0.25]) {
         dark
     );
     boot.position.set(0, -0.83, 0.08);
+    boot.castShadow = true;
     pivot.add(boot);
 
     legs.push(pivot);
@@ -249,6 +262,7 @@ window.addEventListener("keyup", (e) => {
 let velocityY = 0;
 let isJumping = false;
 let walkTime = 0;
+let idleTime = 0;
 
 const clock = new THREE.Clock();
 
@@ -260,7 +274,53 @@ const cameraTarget = new THREE.Vector3();
 const cameraOffset = new THREE.Vector3(0, 4.5, 8);
 
 // ==================================
-// 8. GAME ANIMATION
+// 8. SHARED STATE (M2 & M3 connect panna)
+// ==================================
+
+const playerState = {
+    health: 100,
+    energy: 100,
+    position: ironMan.position,
+    isJumping: isJumping,
+    isAttacking: false
+};
+
+function updateHUD() {
+    document.getElementById("health").textContent = playerState.health;
+    document.getElementById("energy").textContent = playerState.energy;
+}
+
+function damagePlayer(amount) {
+    playerState.health = Math.max(0, playerState.health - amount);
+    updateHUD();
+
+    if (playerState.health <= 0) {
+        document.getElementById("message").textContent = "GAME OVER";
+    }
+}
+
+function spendEnergy(amount) {
+    if (playerState.energy >= amount) {
+        playerState.energy -= amount;
+        updateHUD();
+        return true;
+    }
+    return false;
+}
+
+// M2 & M3 call panna functions (empty now, they will fill)
+function updateEnemies(delta) {
+    // Member 2 will implement here
+}
+
+function updateAIPartner(delta) {
+    // Member 3 will implement here
+}
+
+updateHUD();
+
+// ==================================
+// 9. GAME ANIMATION
 // ==================================
 
 function animate() {
@@ -293,26 +353,60 @@ function animate() {
         moving = true;
     }
 
-    // Face movement direction
-    if (keys["w"]) ironMan.rotation.y = 0;
-    if (keys["s"]) ironMan.rotation.y = Math.PI;
-    if (keys["a"]) ironMan.rotation.y = -Math.PI / 2;
-    if (keys["d"]) ironMan.rotation.y = Math.PI / 2;
+    // Normalize diagonal movement
+    if (moving) {
+        const length = Math.sqrt(
+            (keys["w"] ? 1 : 0) +
+            (keys["s"] ? 1 : 0) +
+            (keys["a"] ? 1 : 0) +
+            (keys["d"] ? 1 : 0)
+        );
+
+        if (length > 1) {
+            const correction = speed / Math.sqrt(2);
+            const cx = (keys["d"] ? 1 : 0) - (keys["a"] ? 1 : 0);
+            const cz = (keys["s"] ? 1 : 0) - (keys["w"] ? 1 : 0);
+
+            ironMan.position.x += cx * (correction - speed);
+            ironMan.position.z += cz * (correction - speed);
+        }
+    }
+
+    // Smooth rotation toward movement direction
+    let targetRotation = ironMan.rotation.y;
+
+    if (keys["w"]) targetRotation = 0;
+    if (keys["s"]) targetRotation = Math.PI;
+    if (keys["a"]) targetRotation = -Math.PI / 2;
+    if (keys["d"]) targetRotation = Math.PI / 2;
+
+    if (keys["w"] && keys["d"]) targetRotation = Math.PI / 4;
+    if (keys["w"] && keys["a"]) targetRotation = -Math.PI / 4;
+    if (keys["s"] && keys["d"]) targetRotation = (Math.PI * 3) / 4;
+    if (keys["s"] && keys["a"]) targetRotation = -(Math.PI * 3) / 4;
+
+    let diff = targetRotation - ironMan.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+
+    ironMan.rotation.y += diff * Math.min(1, delta * 12);
 
     // Jump
     if (keys[" "] && !isJumping) {
-        velocityY = 7;
+        velocityY = 8.5;
         isJumping = true;
+        playerState.isJumping = true;
     }
 
     if (isJumping) {
-        velocityY -= 18 * delta;
+        velocityY -= 22 * delta;
         ironMan.position.y += velocityY * delta;
 
         if (ironMan.position.y <= 0) {
             ironMan.position.y = 0;
             velocityY = 0;
             isJumping = false;
+            playerState.isJumping = false;
         }
     }
 
@@ -328,6 +422,7 @@ function animate() {
     // Walking animation
     if (moving && !isJumping) {
         walkTime += delta * 10;
+        idleTime = 0;
 
         const swing = Math.sin(walkTime) * 0.65;
 
@@ -339,6 +434,10 @@ function animate() {
 
         ironMan.position.y = Math.abs(Math.sin(walkTime * 2)) * 0.06;
     } else if (!isJumping) {
+        idleTime += delta;
+
+        const breathe = Math.sin(idleTime * 2) * 0.02;
+
         legs.forEach(leg => {
             leg.rotation.x = THREE.MathUtils.lerp(
                 leg.rotation.x, 0, 0.15
@@ -351,13 +450,17 @@ function animate() {
             );
         });
 
-        ironMan.position.y = 0;
+        ironMan.position.y = breathe;
     }
 
     // Jump arm pose
     if (isJumping) {
-        arms[0].rotation.x = -0.8;
-        arms[1].rotation.x = -0.8;
+        arms[0].rotation.x = THREE.MathUtils.lerp(
+            arms[0].rotation.x, -0.9, 0.2
+        );
+        arms[1].rotation.x = THREE.MathUtils.lerp(
+            arms[1].rotation.x, -0.9, 0.2
+        );
     }
 
     // Smooth camera follow
@@ -379,13 +482,17 @@ function animate() {
     const pulse = 1 + Math.sin(clock.elapsedTime * 5) * 0.15;
     reactor.scale.setScalar(pulse);
 
+    // Update M2 & M3 logic
+    updateEnemies(delta);
+    updateAIPartner(delta);
+
     renderer.render(scene, camera);
 }
 
 animate();
 
 // ==================================
-// 9. RESPONSIVE WINDOW
+// 10. RESPONSIVE WINDOW
 // ==================================
 
 window.addEventListener("resize", () => {
